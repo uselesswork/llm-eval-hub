@@ -89,7 +89,37 @@ docs/第五阶段-双项目评测上报.md           第五阶段双项目发布
 docs/第六阶段-隔离集成与演示.md           第六阶段 Compose、CI、演示与验证
 ```
 
-安装 JDK 17、Maven 3.9.16 和 MySQL 8，创建空库和专用账号，并在 PowerShell 中从仓库根目录设置 `DB_URL`、`DB_USER`、`DB_PASSWORD`。具体权限和示例见[第一阶段说明](docs/第一阶段-服务与评测运行.md)。运行：
+### Docker Compose 运行
+
+启动 Docker Desktop 后，在仓库根目录执行以下命令。首次构建需要 Java 17、Maven、Node.js 24 和 pnpm 11：当前 Dockerfile 将宿主机预先构建的后端 jar 和前端 `dist/` 打包进镜像。MySQL 在独立容器中运行，无需在 Windows 上安装 MySQL。
+
+```powershell
+cd D:\llm-eval-hub # 换成自己的项目目录
+mvn -B package
+cd frontend
+pnpm install --frozen-lockfile
+pnpm build
+cd ..
+```
+
+首次运行时，在项目根目录创建被 Git 忽略的 `.env`，供 Compose 读取数据库密码：
+
+```powershell
+if (-not (Test-Path .env)) {
+    $hubPassword = [guid]::NewGuid().ToString('N')
+    Set-Content -Path .env -Value "HUB_DB_PASSWORD=$hubPassword" -Encoding ascii
+}
+docker compose up -d --build
+docker compose ps
+```
+
+已有 `.env` 时保留原密码：MySQL 数据卷初始化后，单独修改 `.env` 不会自动更改数据库账号密码。打开 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)；后端 API 地址为 `http://127.0.0.1:18080/`。默认端口仅对本机开放。
+
+日常启动已构建的镜像使用 `docker compose up -d`；查看日志使用 `docker compose logs -f`；停止服务使用 `docker compose down`。停止后数据保留在 Docker 的 MySQL 数据卷中，不会自动同步到另一台电脑。**`docker compose down -v` 会删除该数据卷及其中的数据。**修改代码后需要重新执行相应的 Maven 或前端构建，再执行 `docker compose up -d --build`。完整演示和排查见[第六阶段说明](docs/第六阶段-隔离集成与演示.md)。
+
+### 本机直接运行
+
+此方式的后端运行在 Windows 上，默认连接本机 `127.0.0.1:3306`，不会自动使用 Compose 容器内的 MySQL 或其数据。安装 JDK 17、Maven 3.9.16 和 MySQL 8，创建空库和专用账号，并在 PowerShell 中从仓库根目录设置 `DB_URL`、`DB_USER`、`DB_PASSWORD`。具体权限和示例见[第一阶段说明](docs/第一阶段-服务与评测运行.md)。运行：
 
 ```powershell
 mvn -B package
