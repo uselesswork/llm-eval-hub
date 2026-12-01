@@ -2,8 +2,19 @@
 import { computed, onMounted, ref } from 'vue'
 import { api, type CaseResult, type CaseReview, type Comparison, type EvalRun, type JobResults, type ReviewVerdict, type RunResults, type RunUsage } from './api'
 
-type View = 'runs' | 'results' | 'compare' | 'review' | 'usage' | 'job'
+type View = 'runs' | 'results' | 'compare' | 'review' | 'usage' | 'job' | 'business'
 const view = ref<View>('runs')
+const businessCalls = ref<Array<Record<string, string | number | null>>>([])
+const businessError = ref('')
+async function loadBusinessCalls() {
+  view.value = 'business'
+  businessError.value = ''
+  try {
+    const response = await fetch('/api/business-calls')
+    if (!response.ok) throw new Error(`读取失败（HTTP ${response.status}）`)
+    businessCalls.value = await response.json()
+  } catch { businessError.value = '无法读取业务调用，请确认 Hub 已完成数据库迁移。' }
+}
 const runs = ref<EvalRun[]>([])
 const qaRuns = computed(() => runs.value.filter(item => item.sourceProject === 'qa-system'))
 const filters = ref({ sourceProject: '', datasetVersion: '', modelId: '' })
@@ -234,20 +245,30 @@ onMounted(async () => {
         <button :class="{ active: view === 'review' }" @click="view = 'review'"><span>✓</span> 人工复核</button>
         <button :class="{ active: view === 'usage' }" @click="view = 'usage'"><span>◫</span> 调用用量</button>
         <button :class="{ active: view === 'job' }" @click="view = 'job'"><span>▤</span> 求职评测</button>
+        <button :class="{ active: view === 'business' }" @click="loadBusinessCalls"><span>◫</span> 日常业务调用</button>
       </nav>
       <div class="side-note"><span class="status-dot"></span><span>数据来自当前连接的后端<br />不生成模拟评测记录</span></div>
       <div class="side-footer">阶段 06 <span>·</span> 隔离演示</div>
     </aside>
 
     <main class="main-panel">
-      <header class="topbar"><div class="breadcrumb">工作区 <span>/</span> {{ view === 'runs' ? '运行列表' : view === 'results' ? '逐例结果' : view === 'compare' ? '版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '求职评测' : '人工复核' }}</div><span class="local-badge">本地评测环境</span></header>
+      <header class="topbar"><div class="breadcrumb">工作区 <span>/</span> {{ view === 'business' ? '日常业务调用' : view === 'runs' ? '运行列表' : view === 'results' ? '逐例结果' : view === 'compare' ? '版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '求职评测' : '人工复核' }}</div><span class="local-badge">本地评测环境</span></header>
       <div class="content">
-        <section class="page-heading">
+        <section v-if="view !== 'business'" class="page-heading">
           <div><p class="eyebrow">EVALUATION WORKSPACE</p><h1>{{ view === 'runs' ? '评测运行' : view === 'results' ? '逐例结果' : view === 'compare' ? '同口径版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '求职助手规则结果' : '人工复核' }}</h1><p class="subtitle">{{ view === 'runs' ? '查找已记录的运行，进入报告详情与人工复核。' : view === 'results' ? '查看报告中的原始检查值与自动失败分类。' : view === 'compare' ? '只对案例集、结果来源与指标定义一致的运行计算差异。' : view === 'usage' ? '查看已登记的调用 token、价格版本和费用状态。' : view === 'job' ? '逐例查看求职助手规则检查，离线夹具结果不代表真实模型质量。' : '为单个案例记录人工结论；自动检查与人工结论分别展示。' }}</p></div>
           <span class="stage-pill">第六阶段 · 本地版</span>
         </section>
 
-        <template v-if="view === 'runs'">
+        <template v-if="view === 'business'">
+          <section class="surface"><div class="section-title"><div><h2>日常业务模型调用</h2><p>最近 100 条；与评测运行分开，不包含简历、岗位或模型回答。</p></div><button class="secondary" @click="loadBusinessCalls">刷新</button></div>
+            <p v-if="businessError" class="alert error">{{ businessError }}</p>
+            <p v-else-if="!businessCalls.length" class="empty">暂无业务调用记录。</p>
+            <div v-else class="table-wrap"><table><thead><tr><th>请求 ID</th><th>类型 / 供应商</th><th>模型</th><th>状态</th><th>输入 / 输出 token</th><th>价格 / 费用</th><th>开始时间（UTC）</th></tr></thead><tbody>
+              <tr v-for="call in businessCalls" :key="String(call.request_id)"><td>{{ call.request_id }}</td><td>{{ call.call_type }} / {{ call.provider }}</td><td>{{ call.model_id ?? '未返回' }}</td><td>{{ call.status }} {{ call.error_type ?? '' }}</td><td>{{ call.input_tokens ?? '未返回' }} / {{ call.output_tokens ?? '未返回' }}</td><td>{{ call.price_version ?? '未指定' }} / {{ call.cost === null ? '无法计算' : `${call.cost} ${call.currency ?? ''}` }}</td><td>{{ call.started_at }}</td></tr>
+            </tbody></table></div>
+          </section>
+        </template>
+        <template v-else-if="view === 'runs'">
           <section class="overview-grid">
             <div class="overview-card"><span>当前查询记录</span><strong>{{ runs.length }}</strong><small>最多返回最近 100 条</small></div>
             <div class="overview-card"><span>真实模型标签</span><strong>{{ runs.filter(item => item.resultSource === 'LIVE_MODEL').length }}</strong><small>由导入者声明，未自动核验</small></div>

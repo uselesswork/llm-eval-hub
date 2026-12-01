@@ -1,0 +1,21 @@
+CREATE TABLE business_model_calls (
+    source VARCHAR(32) NOT NULL,
+    request_id CHAR(32) NOT NULL,
+    call_type VARCHAR(32) NOT NULL,
+    provider VARCHAR(32) NOT NULL,
+    model_id VARCHAR(128) NULL,
+    started_at DATETIME(6) NOT NULL,
+    latency_ms BIGINT UNSIGNED NULL,
+    status VARCHAR(16) NOT NULL,
+    error_type VARCHAR(32) NULL,
+    input_tokens BIGINT UNSIGNED NULL,
+    output_tokens BIGINT UNSIGNED NULL,
+    price_version VARCHAR(64) NULL,
+    price_id CHAR(36) NULL,
+    cost DECIMAL(28, 12) NULL,
+    payload_hash CHAR(64) NOT NULL,
+    received_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (source, request_id),
+    INDEX idx_business_call_started (started_at),
+    CONSTRAINT fk_business_call_price FOREIGN KEY (price_id) REFERENCES model_price_versions (id)
+);
