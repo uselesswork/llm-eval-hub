@@ -17,7 +17,8 @@ public record JobReport(
         @NotNull ResultSource resultSource,
         @Size(max = 128) String modelId,
         @NotNull Instant startedAt,
-        @NotEmpty @Size(max = 1000) List<@Valid Case> cases) {
+        @NotEmpty @Size(max = 1000) List<@Valid Case> cases,
+        @Pattern(regexp = "[A-Za-z0-9._-]{1,128}") String ruleVersion) {
     public record Case(@NotBlank @Size(max = 128) String id,
             @NotBlank @Pattern(regexp = "resume|job|match") String task,
             @NotNull Boolean passed,

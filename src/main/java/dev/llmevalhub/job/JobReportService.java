@@ -51,8 +51,8 @@ public class JobReportService {
             int passed = (int) report.cases().stream().filter(JobReport.Case::passed).count();
             jdbc.update("""
                     INSERT INTO job_report_imports (run_id, source_run_id, report_sha256,
-                        sample_count, passed_count) VALUES (?, ?, ?, ?, ?)
-                    """, id, report.sourceRunId(), hash, report.cases().size(), passed);
+                        sample_count, passed_count, rule_version) VALUES (?, ?, ?, ?, ?, ?)
+                    """, id, report.sourceRunId(), hash, report.cases().size(), passed, report.ruleVersion());
             for (JobReport.Case item : report.cases()) {
                 jdbc.update("""
                         INSERT INTO job_case_results (run_id, case_id, task, passed)
@@ -75,7 +75,7 @@ public class JobReportService {
     @Transactional(readOnly = true)
     public JobResults findResults(String runId) {
         List<JobResults> rows = jdbc.query("""
-                SELECT r.*, j.source_run_id, j.report_sha256, j.sample_count, j.passed_count
+                SELECT r.*, j.source_run_id, j.report_sha256, j.sample_count, j.passed_count, j.rule_version
                 FROM eval_runs r JOIN job_report_imports j ON j.run_id = r.id WHERE r.id = ?
                 """, (rs, row) -> {
                     EvalRun run = new EvalRun(rs.getString("id"), rs.getString("source_project"),
@@ -86,7 +86,7 @@ public class JobReportService {
                             rs.getObject("created_at", LocalDateTime.class));
                     return new JobResults(EvalRunResponse.from(run), rs.getString("source_run_id"),
                             rs.getString("report_sha256"), rs.getInt("sample_count"),
-                            rs.getInt("passed_count"), findCases(runId));
+                            rs.getInt("passed_count"), findCases(runId), rs.getString("rule_version"));
                 }, runId);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -142,12 +142,18 @@ public class JobReportService {
     private String hash(JobReport report) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(mapper.writeValueAsBytes(report)));
+                    .digest(mapper.writeValueAsBytes(report.ruleVersion() == null
+                        ? new LegacyReport(report.sourceRunId(), report.datasetSha256(), report.runLabel(),
+                            report.resultSource(), report.modelId(), report.startedAt(), report.cases())
+                        : report)));
         } catch (NoSuchAlgorithmException | JacksonException e) {
             throw new IllegalStateException("无法计算报告哈希", e);
         }
     }
 
+    private record LegacyReport(String sourceRunId, String datasetSha256, String runLabel,
+            ResultSource resultSource, String modelId, java.time.Instant startedAt,
+            List<JobReport.Case> cases) { }
     private record Existing(String runId, String hash) { }
     public record ImportOutcome(String runId, String reportSha256, boolean imported) { }
 }
