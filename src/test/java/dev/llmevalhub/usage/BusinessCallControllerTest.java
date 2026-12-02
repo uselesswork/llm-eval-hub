@@ -31,6 +31,12 @@ class BusinessCallControllerTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(true));
     }
 
+    @Test void acceptsRagCallWithMissingModelAndUsage() throws Exception {
+        String rag = REQUEST.replace("job-agent", "qa-system").replace("resume_analysis", "evidence_analysis");
+        mvc.perform(post("/api/business-calls").contentType(MediaType.APPLICATION_JSON).content(rag))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.accepted").value(true));
+    }
+
     @Test void returnsConflictRatherThanAcknowledgingDifferentContent() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(service).create(any());
         mvc.perform(post("/api/business-calls").contentType(MediaType.APPLICATION_JSON).content(REQUEST))

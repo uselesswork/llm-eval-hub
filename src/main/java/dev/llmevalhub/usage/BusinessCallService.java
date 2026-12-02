@@ -22,6 +22,11 @@ public class BusinessCallService {
 
     @Transactional
     public void create(BusinessCallRequest r) {
+        boolean jobType = List.of("resume_analysis", "job_analysis", "match_analysis").contains(r.callType());
+        boolean ragType = List.of("query_rewrite", "answer_generation", "evidence_analysis", "web_search", "web_context", "stream_answer").contains(r.callType());
+        if (!(r.source().equals("job-agent") && jobType) && !(r.source().equals("qa-system") && ragType)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "来源与调用类型不匹配");
+        }
         if ((r.status().equals("success") && r.errorType() != null)
                 || (r.status().equals("error") && r.errorType() == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "状态与错误类型不一致");
