@@ -16,6 +16,7 @@ async function loadBusinessCalls() {
   } catch { businessError.value = '无法读取业务调用，请确认 Hub 已完成数据库迁移。' }
 }
 const runs = ref<EvalRun[]>([])
+const compareProject = ref('qa-system')
 const qaRuns = computed(() => runs.value.filter(item => item.sourceProject === 'qa-system'))
 const filters = ref({ sourceProject: '', datasetVersion: '', modelId: '' })
 const loadingRuns = ref(false)
@@ -182,6 +183,12 @@ async function openUsage(id: string) {
   }
 }
 
+function openSelectedRun(event: Event) {
+  const id = (event.target as HTMLSelectElement).value
+  const run = runs.value.find(item => item.id === id)
+  if (run) run.sourceProject === 'job-agent' ? openJobRun(id) : openRun(id)
+}
+
 async function openJobRun(id: string) {
   view.value = 'job'
   jobResults.value = null
@@ -240,25 +247,24 @@ onMounted(async () => {
       <p class="side-caption">工作区</p>
       <nav aria-label="主导航">
         <button :class="{ active: view === 'runs' }" @click="view = 'runs'"><span>▦</span> 运行列表</button>
-        <button :class="{ active: view === 'results' }" @click="view = 'results'"><span>≡</span> 逐例结果</button>
+        <button :class="{ active: view === 'results' || view === 'job' }" @click="view = 'results'"><span>≡</span> 逐例结果</button>
         <button :class="{ active: view === 'compare' }" @click="view = 'compare'"><span>⇄</span> 版本对比</button>
         <button :class="{ active: view === 'review' }" @click="view = 'review'"><span>✓</span> 人工复核</button>
-        <button :class="{ active: view === 'usage' }" @click="view = 'usage'"><span>◫</span> 调用用量</button>
-        <button :class="{ active: view === 'job' }" @click="view = 'job'"><span>▤</span> 求职评测</button>
-        <button :class="{ active: view === 'business' }" @click="loadBusinessCalls"><span>◫</span> 日常业务调用</button>
+        <button :class="{ active: view === 'usage' }" @click="view = 'usage'"><span>◫</span> 模型调用</button>
       </nav>
       <div class="side-note"><span class="status-dot"></span><span>数据来自当前连接的后端<br />不生成模拟评测记录</span></div>
-      <div class="side-footer">阶段 06 <span>·</span> 隔离演示</div>
+      <div class="side-footer">本地工作区 <span>·</span> 评测与调用</div>
     </aside>
 
     <main class="main-panel">
-      <header class="topbar"><div class="breadcrumb">工作区 <span>/</span> {{ view === 'business' ? '日常业务调用' : view === 'runs' ? '运行列表' : view === 'results' ? '逐例结果' : view === 'compare' ? '版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '求职评测' : '人工复核' }}</div><span class="local-badge">本地评测环境</span></header>
+      <header class="topbar"><div class="breadcrumb">工作区 <span>/</span> {{ view === 'business' ? '日常业务调用' : view === 'runs' ? '运行列表' : view === 'results' ? '逐例结果' : view === 'compare' ? '版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '逐例结果' : '人工复核' }}</div><span class="local-badge">本地评测环境</span></header>
       <div class="content">
         <section v-if="view !== 'business'" class="page-heading">
-          <div><p class="eyebrow">EVALUATION WORKSPACE</p><h1>{{ view === 'runs' ? '评测运行' : view === 'results' ? '逐例结果' : view === 'compare' ? '同口径版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '求职助手规则结果' : '人工复核' }}</h1><p class="subtitle">{{ view === 'runs' ? '查找已记录的运行，进入报告详情与人工复核。' : view === 'results' ? '查看报告中的原始检查值与自动失败分类。' : view === 'compare' ? '只对案例集、结果来源与指标定义一致的运行计算差异。' : view === 'usage' ? '查看已登记的调用 token、价格版本和费用状态。' : view === 'job' ? '逐例查看求职助手规则检查，离线夹具结果不代表真实模型质量。' : '为单个案例记录人工结论；自动检查与人工结论分别展示。' }}</p></div>
+          <div><p class="eyebrow">EVALUATION WORKSPACE</p><h1>{{ view === 'runs' ? '评测运行' : view === 'results' ? '逐例结果' : view === 'compare' ? '同口径版本对比' : view === 'usage' ? '调用用量' : view === 'job' ? '逐例结果' : '人工复核' }}</h1><p class="subtitle">{{ view === 'runs' ? '查找已记录的运行，进入报告详情与人工复核。' : view === 'results' ? '查看报告中的原始检查值与自动失败分类。' : view === 'compare' ? '只对案例集、结果来源与指标定义一致的运行计算差异。' : view === 'usage' ? '查看已登记的调用 token、价格版本和费用状态。' : view === 'job' ? '逐例查看求职助手规则检查，离线夹具结果不代表真实模型质量。' : '为单个案例记录人工结论；自动检查与人工结论分别展示。' }}</p></div>
           <span class="stage-pill">第六阶段 · 本地版</span>
         </section>
 
+        <div v-if="view === 'business' || view === 'usage'" class="section-tabs"><button :class="{ selected: view === 'business' }" @click="loadBusinessCalls">日常业务调用</button><button :class="{ selected: view === 'usage' }" @click="view = 'usage'">评测运行调用</button></div>
         <template v-if="view === 'business'">
           <section class="surface"><div class="section-title"><div><h2>日常业务模型调用</h2><p>最近 100 条；与评测运行分开，不包含简历、岗位或模型回答。</p></div><button class="secondary" @click="loadBusinessCalls">刷新</button></div>
             <p v-if="businessError" class="alert error">{{ businessError }}</p>
@@ -275,10 +281,11 @@ onMounted(async () => {
             <div class="overview-card muted"><span>用量与费用</span><strong>按运行查看</strong><small>在报告详情中显示真实上报记录</small></div>
           </section>
           <section class="surface filters"><div class="section-title"><div><h2>筛选运行</h2><p>按来源、案例集哈希或模型标识精确匹配</p></div></div><form class="filter-row" @submit.prevent="loadRuns"><label>来源项目<input v-model="filters.sourceProject" placeholder="例如 qa-system" /></label><label>案例集版本<input v-model="filters.datasetVersion" placeholder="sha256:…" /></label><label>模型标识<input v-model="filters.modelId" placeholder="例如 gpt-6-luna" /></label><button class="primary" :disabled="loadingRuns">{{ loadingRuns ? '查询中…' : '查询运行' }}</button></form></section>
-          <section class="surface"><div class="section-title"><div><h2>最近运行</h2><p>选择一条记录查看评测结果或调用用量</p></div><span class="count-badge">{{ runs.length }} 条</span></div><p v-if="runsError" class="alert error">{{ runsError }}</p><p v-else-if="loadingRuns" class="empty">正在读取运行记录…</p><p v-else-if="runs.length === 0" class="empty">当前条件下没有运行。先启动后端并导入评测报告。</p><div v-else class="table-wrap"><table><thead><tr><th>运行标签</th><th>来源项目</th><th>模型 / 来源</th><th>案例集版本</th><th>记录时间</th><th></th></tr></thead><tbody><tr v-for="run in runs" :key="run.id"><td><strong>{{ run.runLabel }}</strong><small class="row-sub">{{ run.id.slice(0, 8) }}</small></td><td>{{ run.sourceProject }}</td><td>{{ run.modelId ?? '未提供' }}<small class="row-sub">{{ sourceName(run.resultSource) }}</small></td><td><code :title="run.datasetVersion">{{ shortHash(run.datasetVersion) }}</code></td><td>{{ dateTime(run.createdAt) }}</td><td><button class="text-button" @click="run.sourceProject === 'job-agent' ? openJobRun(run.id) : openRun(run.id)">查看结果</button> <button class="text-button" @click="openUsage(run.id)">查看用量</button></td></tr></tbody></table></div></section>
+          <section class="surface"><div class="section-title"><div><h2>最近运行</h2><p>选择一条记录查看评测结果或调用用量</p></div><span class="count-badge">{{ runs.length }} 条</span></div><p v-if="runsError" class="alert error">{{ runsError }}</p><p v-else-if="loadingRuns" class="empty">正在读取运行记录…</p><p v-else-if="runs.length === 0" class="empty">当前条件下没有运行。先启动后端并导入评测报告。</p><div v-else class="table-wrap"><table><thead><tr><th>运行标签</th><th>来源项目</th><th>模型 / 来源</th><th>案例集版本</th><th>记录时间</th><th></th></tr></thead><tbody><tr v-for="run in runs" :key="run.id"><td><strong>{{ run.runLabel }}</strong><small class="row-sub">{{ run.id.slice(0, 8) }}</small></td><td>{{ run.sourceProject }}</td><td>{{ run.modelId ?? (run.resultSource === 'OFFLINE_FIXTURE' ? '不适用' : '未提供') }}<small class="row-sub">{{ sourceName(run.resultSource) }}</small></td><td><code :title="run.datasetVersion">{{ shortHash(run.datasetVersion) }}</code></td><td>{{ dateTime(run.createdAt) }}</td><td><button class="text-button" @click="run.sourceProject === 'job-agent' ? openJobRun(run.id) : openRun(run.id)">查看结果</button> <button class="text-button" @click="openUsage(run.id)">查看用量</button></td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="view === 'results' || view === 'review'">
+          <section v-if="view === 'results'" class="surface run-picker"><label>选择评测运行<select :value="activeRun?.run.id ?? ''" @change="openSelectedRun"><option value="">请选择运行</option><option v-for="run in runs" :key="run.id" :value="run.id">{{ run.sourceProject }} · {{ run.runLabel }} · {{ sourceName(run.resultSource) }}</option></select></label></section>
           <div v-if="!activeRun && !loadingDetail" class="surface empty-state"><div class="empty-symbol">⌗</div><h2>先选择一条已导入报告的运行</h2><p>{{ detailError || '从运行列表进入详情。普通元数据运行没有逐例结果。' }}</p><button class="primary" @click="view = 'runs'">前往运行列表</button></div>
           <div v-else-if="loadingDetail" class="surface empty">正在读取逐例结果…</div>
           <template v-else-if="activeRun">
@@ -293,6 +300,7 @@ onMounted(async () => {
         </template>
 
         <template v-else-if="view === 'job'">
+          <section class="surface run-picker"><label>选择评测运行<select :value="jobResults?.run.id ?? ''" @change="openSelectedRun"><option value="">请选择运行</option><option v-for="run in runs" :key="run.id" :value="run.id">{{ run.sourceProject }} · {{ run.runLabel }} · {{ sourceName(run.resultSource) }}</option></select></label></section>
           <div v-if="loadingJob" class="surface empty">正在读取求职助手评测…</div>
           <div v-else-if="!jobResults" class="surface empty-state"><h2>先选择一条求职助手运行</h2><p>{{ jobError || '从运行列表选择来源为 job-agent 的记录。' }}</p><button class="primary" @click="view = 'runs'">前往运行列表</button></div>
           <template v-else><section class="surface report-intro"><div><span class="overline">{{ sourceName(jobResults.run.resultSource) }}</span><h2>{{ jobResults.run.runLabel }}</h2><p>{{ jobResults.passedCount }} / {{ jobResults.sampleCount }} 例规则检查通过；离线夹具结果不代表真实模型质量。</p></div><div class="report-meta"><span>报告 SHA-256</span><code :title="jobResults.reportSha256">{{ shortHash(jobResults.reportSha256) }}</code><span>案例集版本</span><code :title="jobResults.run.datasetVersion">{{ shortHash(jobResults.run.datasetVersion) }}</code></div></section><section class="surface"><div class="section-title"><div><h2>逐例规则检查</h2><p>结构、字面证据与期望条件保留各自检查名；不与 RAG 指标混算。</p></div></div><div class="table-wrap"><table><thead><tr><th>案例 ID</th><th>任务</th><th>整例</th><th>检查项</th></tr></thead><tbody><tr v-for="item in jobResults.cases" :key="item.id"><td>{{ item.id }}</td><td>{{ item.task }}</td><td>{{ item.passed ? '通过' : '未通过' }}</td><td><div v-for="check in item.checks" :key="check.name">{{ check.name }}：{{ check.passed ? '通过' : '未通过' }}</div></td></tr></tbody></table></div></section></template>
@@ -305,9 +313,9 @@ onMounted(async () => {
         </template>
 
         <template v-else>
-          <section class="surface compare-controls"><div class="section-title"><div><h2>选择两次运行</h2><p>候选报告需使用相同案例集、题目、指标定义、分母、k 和结果来源</p></div></div><div class="compare-selects"><label>基准运行<select v-model="baselineId"><option value="">请选择</option><option v-for="run in qaRuns" :key="run.id" :value="run.id">{{ run.runLabel }} · {{ run.modelId ?? '未提供模型' }}</option></select></label><span class="compare-divider">对比</span><label>候选运行<select v-model="candidateId"><option value="">请选择</option><option v-for="run in qaRuns" :key="run.id" :value="run.id">{{ run.runLabel }} · {{ run.modelId ?? '未提供模型' }}</option></select></label><button class="primary" :disabled="comparing" @click="compareRuns">{{ comparing ? '比较中…' : '开始比较' }}</button></div><p v-if="comparisonError" class="alert error">{{ comparisonError }}</p></section>
-          <div v-if="!comparison" class="surface empty-state"><div class="empty-symbol">⇄</div><h2>比较结果将在这里显示</h2><p>需要两份已导入、口径一致的报告。当前只有一份报告时，可先导入另一版本。</p></div>
-          <template v-else><section class="surface comparison-head"><div><span class="overline">BASELINE</span><h2>{{ comparison.baseline.runLabel }}</h2><p>{{ comparison.baseline.modelId ?? '未提供模型' }}</p></div><span class="comparison-vs">VS</span><div><span class="overline">CANDIDATE</span><h2>{{ comparison.candidate.runLabel }}</h2><p>{{ comparison.candidate.modelId ?? '未提供模型' }}</p></div></section><section class="surface"><div class="section-title"><div><h2>指标差值</h2><p>差值 = 候选值 − 基准值；比例指标的差值单位为百分点</p></div></div><div class="table-wrap"><table><thead><tr><th>指标</th><th>范围 / 分母</th><th>基准</th><th>候选</th><th>差值</th></tr></thead><tbody><tr v-for="metric in comparison.metrics" :key="metric.key"><td><strong>{{ metricName(metric.key) }}</strong><small class="row-sub">{{ metric.definitionVersion }}</small></td><td>{{ metric.sampleScope }} · n={{ metric.denominator }}</td><td>{{ number(metric.baselineValue, metric.unit) }}</td><td>{{ number(metric.candidateValue, metric.unit) }}</td><td><strong>{{ deltaNumber(metric.delta, metric.unit) }}</strong></td></tr></tbody></table></div></section><section class="surface"><div class="section-title"><div><h2>案例失败变化</h2><p>只显示同一案例新增或消失的自动失败分类</p></div></div><div class="table-wrap"><table><thead><tr><th>案例</th><th>新增失败</th><th>已消失失败</th></tr></thead><tbody><tr v-for="item in comparison.cases" :key="item.caseId"><td><strong>{{ item.caseId }}</strong><small class="row-sub">{{ item.category }}</small></td><td><span v-if="item.newFailures.length === 0" class="quiet">无</span><div v-else class="tags"><span v-for="code in item.newFailures" :key="code" class="failure-tag">{{ failureName(code) }}</span></div></td><td><span v-if="item.resolvedFailures.length === 0" class="quiet">无</span><div v-else class="tags"><span v-for="code in item.resolvedFailures" :key="code" class="resolved-tag">{{ failureName(code) }}</span></div></td></tr></tbody></table></div></section></template>
+          <section class="surface compare-controls"><div class="section-title"><div><h2>选择两次运行</h2><p>候选报告需使用相同案例集、题目、指标定义、分母、k 和结果来源</p></div></div><div class="compare-project"><label>来源项目<select v-model="compareProject" @change="comparison = null; comparisonError = ''"><option value="qa-system">RAG 知识库</option><option value="job-agent">AI 求职助手</option></select></label><p v-if="compareProject === 'job-agent'" class="quiet">求职助手对比尚未接入：需要补充规则版本与同口径校验。</p></div><div v-if="compareProject === 'qa-system'" class="compare-selects"><label>基准运行<select v-model="baselineId"><option value="">请选择</option><option v-for="run in qaRuns" :key="run.id" :value="run.id">{{ run.runLabel }} · {{ run.modelId ?? '未提供模型' }}</option></select></label><span class="compare-divider">对比</span><label>候选运行<select v-model="candidateId"><option value="">请选择</option><option v-for="run in qaRuns" :key="run.id" :value="run.id">{{ run.runLabel }} · {{ run.modelId ?? '未提供模型' }}</option></select></label><button class="primary" :disabled="comparing" @click="compareRuns">{{ comparing ? '比较中…' : '开始比较' }}</button></div><p v-if="comparisonError" class="alert error">{{ comparisonError }}</p></section>
+          <div v-if="compareProject === 'qa-system' && !comparison" class="surface empty-state"><div class="empty-symbol">⇄</div><h2>比较结果将在这里显示</h2><p>需要两份已导入、口径一致的报告。当前只有一份报告时，可先导入另一版本。</p></div>
+          <template v-else-if="compareProject === 'qa-system' && comparison"><section class="surface comparison-head"><div><span class="overline">BASELINE</span><h2>{{ comparison.baseline.runLabel }}</h2><p>{{ comparison.baseline.modelId ?? '未提供模型' }}</p></div><span class="comparison-vs">VS</span><div><span class="overline">CANDIDATE</span><h2>{{ comparison.candidate.runLabel }}</h2><p>{{ comparison.candidate.modelId ?? '未提供模型' }}</p></div></section><section class="surface"><div class="section-title"><div><h2>指标差值</h2><p>差值 = 候选值 − 基准值；比例指标的差值单位为百分点</p></div></div><div class="table-wrap"><table><thead><tr><th>指标</th><th>范围 / 分母</th><th>基准</th><th>候选</th><th>差值</th></tr></thead><tbody><tr v-for="metric in comparison.metrics" :key="metric.key"><td><strong>{{ metricName(metric.key) }}</strong><small class="row-sub">{{ metric.definitionVersion }}</small></td><td>{{ metric.sampleScope }} · n={{ metric.denominator }}</td><td>{{ number(metric.baselineValue, metric.unit) }}</td><td>{{ number(metric.candidateValue, metric.unit) }}</td><td><strong>{{ deltaNumber(metric.delta, metric.unit) }}</strong></td></tr></tbody></table></div></section><section class="surface"><div class="section-title"><div><h2>案例失败变化</h2><p>只显示同一案例新增或消失的自动失败分类</p></div></div><div class="table-wrap"><table><thead><tr><th>案例</th><th>新增失败</th><th>已消失失败</th></tr></thead><tbody><tr v-for="item in comparison.cases" :key="item.caseId"><td><strong>{{ item.caseId }}</strong><small class="row-sub">{{ item.category }}</small></td><td><span v-if="item.newFailures.length === 0" class="quiet">无</span><div v-else class="tags"><span v-for="code in item.newFailures" :key="code" class="failure-tag">{{ failureName(code) }}</span></div></td><td><span v-if="item.resolvedFailures.length === 0" class="quiet">无</span><div v-else class="tags"><span v-for="code in item.resolvedFailures" :key="code" class="resolved-tag">{{ failureName(code) }}</span></div></td></tr></tbody></table></div></section></template>
         </template>
       </div>
     </main>
