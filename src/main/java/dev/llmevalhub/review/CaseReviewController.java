@@ -3,6 +3,11 @@ package dev.llmevalhub.review;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +23,13 @@ public class CaseReviewController {
 
     public CaseReviewController(CaseReviewService service) {
         this.service = service;
+    }
+
+    // 不把校验异常中的用户输入写入默认异常日志或返回给客户端。
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @SuppressWarnings("unused")
+    public ResponseEntity<Map<String, String>> invalidReview() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", "复核内容或格式无效"));
     }
 
     @PostMapping("/cases/{caseId}/reviews")

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -46,5 +47,19 @@ class CaseReviewControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reviewer\":\" \",\"verdict\":\"PASS\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidVerdictAndOversizedFields() throws Exception {
+        mvc.perform(post("/api/runs/run-a/cases/case-a/reviews").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewer\":\"alice\",\"verdict\":\"INVALID\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/runs/run-a/cases/case-a/reviews").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewer\":\"" + "a".repeat(129) + "\",\"verdict\":\"PASS\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/runs/run-a/cases/case-a/reviews").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewer\":\"alice\",\"verdict\":\"PASS\",\"note\":\"" + "a".repeat(1001) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("a".repeat(1001)))));
     }
 }
